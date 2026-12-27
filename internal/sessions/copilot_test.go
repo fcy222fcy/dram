@@ -1,6 +1,8 @@
 package sessions
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -27,5 +29,29 @@ func TestCopilotEvidenceAndNativeUsage(t *testing.T) {
 	u := r.Usage[0]
 	if !strings.Contains(string(u.Native), `"cost":1`) || u.UnpricedReason == "" || !u.Tokens.Empty() {
 		t.Fatal("guessed billing semantics", u)
+	}
+}
+
+func TestCopilotResultRepeatsOnlyMaxResultCallRunes(t *testing.T) {
+	// A long tool call must be repeated in the result up to MaxResultCall,
+	// as Claude and Codex do, so failed calls match their tool call.
+	command := "echo hi > notes.txt " + strings.Repeat("x", 2000)
+	args, _ := json.Marshal(map[string]string{"command": command})
+	data := fmt.Sprintf(`{"id":"s","type":"session.start","timestamp":"2026-09-25T00:00:00Z","data":{"sessionId":"session","context":{"cwd":"/repo"}}}
+{"id":"c","type":"tool.execution_start","timestamp":"2026-09-25T00:00:02Z","data":{"toolCallId":"call","toolName":"bash","arguments":%s}}
+{"id":"t","type":"tool.execution_complete","timestamp":"2026-09-25T00:00:03Z","data":{"toolCallId":"call","success":false,"result":{"content":"permission denied"}}}
+`, string(args))
+	r, err := Parse(strings.NewReader(data), "/copilot/events.jsonl", "copilot", int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Events) != 2 {
+		t.Fatalf("got %d events, want 2", len(r.Events))
+	}
+	call := r.Events[0].Text
+	result := r.Events[1].Text
+	want := Truncate(call, MaxResultCall)
+	if got := ResultCall(result); got != want {
+		t.Fatalf("ResultCall repeated %d runes, want %d (call %d runes)", len([]rune(got)), len([]rune(want)), len([]rune(call)))
 	}
 }
