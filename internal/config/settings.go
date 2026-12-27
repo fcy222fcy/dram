@@ -55,7 +55,7 @@ type Settings struct {
 		Fetch bool `key:"fetch" help:"Fetch local repositories before checking kept commits"`
 	} `key:"git"`
 	Schedule struct {
-		Every time.Duration `key:"every" help:"Time between background runs" main:"true"`
+		Every time.Duration `key:"every" help:"Time between automatic reviews" main:"true"`
 	} `key:"schedule"`
 	// Telemetry is "on", "off", or "" when nobody has set it, which is on.
 	Telemetry string `key:"telemetry" kind:"on|off" help:"Send telemetry to Infracost" main:"true"`
